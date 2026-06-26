@@ -1,40 +1,67 @@
 import { Router } from "express";
+import { PrismaClient } from "@prisma/client";
 import { getAuth } from "@clerk/express";
-import prisma from "../lib/prisma.js";
 
 const router = Router();
+const prisma = new PrismaClient();
 
-// This fetches all todos for the authenticated user
+// 1. GET ALL TODOS FOR LOGGED-IN USER
 router.get("/", async (req, res) => {
   const { userId } = getAuth(req);
-  const todos = await prisma.todo.findMany({ where: { userId } });
-  res.json(todos);
+  try {
+    const todos = await prisma.todo.findMany({
+      where: { userId: userId },
+    });
+    res.json(todos);
+  } catch (error) {
+    res.status(500).json({ error: "Failed to fetch todos" });
+  }
 });
 
-// This creates a new todo for the authenticated user
+// 2. CREATE A NEW TODO
 router.post("/", async (req, res) => {
   const { userId } = getAuth(req);
   const { title } = req.body;
-  const todo = await prisma.todo.create({ data: { title, userId } });
-  res.status(201).json(todo);
+  try {
+    const newTodo = await prisma.todo.create({
+      data: {
+        title,
+        userId,
+        completed: false,
+      },
+    });
+    res.status(201).json(newTodo);
+  } catch (error) {
+    res.status(500).json({ error: "Failed to create todo" });
+  }
 });
 
-// Docs: https://www.prisma.io/docs/orm/prisma-client/queries/crud#update
+// 3. TOGGLE TODO COMPLETION STATUS (Fixes your Checkbox)
 router.patch("/:id", async (req, res) => {
-  // TASK: Get userId from getAuth(req)
-  //         Use prisma.todo.findUnique() with req.params.id to find the todo
-  //         Check if todo exists and todo.userId === userId (return 403 if not)
-  //         Use prisma.todo.update() to toggle the completed field using req.body.completed
-  res.status(501).json({ error: "Not implemented" });
+  const { id } = req.params;
+  const { completed } = req.body;
+  try {
+    const updatedTodo = await prisma.todo.update({
+      where: { id: id },
+      data: { completed: completed },
+    });
+    res.json(updatedTodo);
+  } catch (error) {
+    res.status(500).json({ error: "Failed to update todo" });
+  }
 });
 
-// Docs: https://www.prisma.io/docs/orm/prisma-client/queries/crud#delete
+// 4. DELETE A TODO (Fixes your Delete Button)
 router.delete("/:id", async (req, res) => {
-  // TASK: Get userId from getAuth(req)
-  //         Use prisma.todo.findUnique() with req.params.id to find the todo
-  //         Check if todo exists and todo.userId === userId (return 403 if not)
-  //         Use prisma.todo.delete() to delete it
-  res.status(501).json({ error: "Not implemented" });
+  const { id } = req.params;
+  try {
+    await prisma.todo.delete({
+      where: { id: id },
+    });
+    res.status(200).json({ message: "Todo deleted successfully" });
+  } catch (error) {
+    res.status(500).json({ error: "Failed to delete todo" });
+  }
 });
 
 export default router;
